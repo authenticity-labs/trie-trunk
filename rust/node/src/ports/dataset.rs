@@ -279,7 +279,7 @@ impl Upload {
             .format
             .reader(BufReader::new(file), Limits::default().record_bytes)?;
         let mut statistics = Statistics::default();
-        let mut entropy = BufReader::new(File::open("/dev/urandom")?);
+        let mut entropy = BufReader::new(crate::platform::Entropy);
         while let Some(event) = rows.next()? {
             let mut random = [0; 10];
             entropy.read_exact(&mut random)?;

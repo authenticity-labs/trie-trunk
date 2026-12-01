@@ -1,4 +1,5 @@
 //! UUID index publication for the ordinary durable Roots lane.
+use trunk_uuid_index::positional::FileExt;
 use crate::{
     Result,
     ingress::{atomic, file, suffix},
@@ -9,7 +10,6 @@ use data_seeds::{
 };
 use std::{
     collections::{BTreeMap, HashMap},
-    os::unix::fs::FileExt,
     path::Path,
 };
 use trunk_uuid_index::collection::{Binding, Index, MAX_REV, Posting};

@@ -5,6 +5,7 @@ mod page;
 mod publication;
 mod transaction;
 
+use crate::positional::FileExt;
 use crate::Uuid;
 use page::{Link, Page, SIZE};
 
@@ -14,7 +15,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs::File,
     io,
-    os::unix::fs::FileExt,
+
     sync::{Arc, Mutex, RwLock, Weak},
 };
 

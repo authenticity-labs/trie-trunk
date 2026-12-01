@@ -10,7 +10,6 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
-    os::unix::fs::MetadataExt,
     path::{Path, PathBuf},
 };
 
@@ -105,7 +104,7 @@ fn snapshot(node: &Node, cache: &str) -> Result<Value> {
                     break;
                 }
             }
-            let bytes = meta.blocks() * 512;
+            let bytes = crate::platform::allocated(path, meta)?;
             for depth in 0..=scope.len() {
                 let row = rows
                     .get_mut(&scope[..depth])

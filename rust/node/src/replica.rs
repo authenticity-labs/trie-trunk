@@ -2,6 +2,7 @@
 //! hour and record selections survive pruning. All row evaluation stays local.
 mod strings;
 
+use trunk_uuid_index::positional::FileExt;
 use crate::{Node, Result, ingress::suffix, origin::Client};
 use data_seeds::{
     MemoryBudget, TIME_HOUR_MS, TimeTrie,
@@ -14,7 +15,6 @@ use std::{
     collections::HashMap,
     fs::{self, File},
     io,
-    os::unix::fs::{FileExt, MetadataExt},
     path::PathBuf,
     sync::Arc,
 };
@@ -89,12 +89,18 @@ impl ReplicaFiles {
         // Independent open-file descriptions serialize concurrent fills of the
         // same datastore. A descriptor clone would share the lock with its owner.
         let writable = File::options().read(true).write(true).open(&self.path)?;
-        let current = writable.metadata()?;
-        let original = pinned.metadata()?;
-        if (current.dev(), current.ino()) != (original.dev(), original.ino()) {
+        if crate::platform::identity(&writable)? != crate::platform::identity(pinned)? {
             return Err("Replica Beds changed during query".into());
         }
+        #[cfg(unix)]
         writable.lock()?;
+        // A Windows byte-range lock on Beds would also block the pinned reader.
+        #[cfg(windows)]
+        let _fill_lock = {
+            let lock = crate::ingress::file(&crate::ingress::suffix(&self.path, ".fill.lock"))?;
+            lock.lock()?;
+            lock
+        };
         if self.resident(id,address,hour)? {
             return Ok(());
         }

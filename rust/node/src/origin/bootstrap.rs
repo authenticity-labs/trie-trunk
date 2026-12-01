@@ -354,7 +354,7 @@ impl Peer {
         time: &TimeTrie,
     ) -> Result<()> {
         use data_seeds::summaries::{SUMMARY_DAY_MS, SummaryBoxReader, SummaryReader};
-        use std::os::unix::fs::FileExt;
+        use trunk_uuid_index::positional::FileExt;
         let h = time.header();
         let generation = crate::presentation::hex(&h.generation);
         let source = route.source()?;

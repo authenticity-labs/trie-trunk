@@ -1,6 +1,7 @@
 //! Local I/O ownership around the existing Seed ingress and commit protocols.
 //! PILs are acknowledged after the recovery spool is durable. Open Packs stay
 //! resident; only sealed Packs enter the configured Packs or Beds datastore.
+use trunk_uuid_index::positional::FileExt;
 use crate::{
     Node, Result,
     read::{bounded, within},
@@ -15,9 +16,8 @@ use data_seeds::writer::{CommitScheduler, QueueLimits};
 use data_seeds::{MemoryBudget, MemoryLease, TIME_HOUR_MS, TimeTrie};
 use std::{
     collections::{BTreeMap, HashMap},
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{Read, Seek, SeekFrom, Write},
-    os::unix::fs::{FileExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -115,11 +115,10 @@ impl Runtime {
                     &node.memory,
                 )?;
                 let staged = suffix(&lane.prefix, &format!(".{hour}.pack"));
-                let mut output = OpenOptions::new()
+                let mut output = crate::platform::private_options()
                     .read(true)
                     .write(true)
                     .create_new(true)
-                    .mode(0o600)
                     .open(&staged)?;
                 records(&path, |_, pill, _| {
                     output.write_all(&recovery::prefix(branch, pill)?)?;
@@ -367,16 +366,17 @@ impl data_seeds::PackSource for LiveSource {
     }
 }
 pub(crate) fn file(path: &Path) -> Result<File> {
-    Ok(OpenOptions::new()
+    Ok(crate::platform::private_options()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .mode(0o600)
         .open(path)?)
 }
 pub(crate) fn suffix(prefix: &Path, extension: &str) -> PathBuf {
-    PathBuf::from(format!("{}{extension}", prefix.display()))
+    let mut path = prefix.as_os_str().to_owned();
+    path.push(extension);
+    path.into()
 }
 pub(crate) fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let temporary = suffix(path, ".pending");
@@ -751,7 +751,7 @@ impl Lane {
             let first = now.saturating_sub(IngressLimits::default().straggler_ms) / TIME_HOUR_MS
                 * TIME_HOUR_MS;
             let mut generation = [0; 16];
-            File::open("/dev/urandom")?.read_exact(&mut generation)?;
+            getrandom::fill(&mut generation)?;
             let mut writer = data_seeds::packs::Writer::new(&[])?;
             atomic(
                 &suffix(&prefix, extension),
@@ -902,11 +902,10 @@ impl Lane {
             } else {
                 suffix(&self.prefix, &format!(".{hour}.pack"))
             };
-            let mut output = OpenOptions::new()
+            let mut output = crate::platform::private_options()
                 .read(true)
                 .write(true)
                 .create_new(true)
-                .mode(0o600)
                 .open(path)?;
             output.seek(SeekFrom::End(0))?;
             sync_directory(self.prefix.parent().unwrap())?;
@@ -938,8 +937,7 @@ impl Lane {
             let leaves = trie.branches().select([self.branch]).leaves()?;
             let path = node.root.join(trie.route(self.branch)?.leaf_path()?);
             // Metadata writers share this directory lock. Readers retain immutable snapshots.
-            let directory = File::open(path.parent().ok_or("Missing leaf directory")?)?;
-            directory.lock()?;
+            let _directory = crate::platform::lock_leaf_directory(path.parent().ok_or("Missing leaf directory")?)?;
             let bytes = bounded(&path, 16 << 20)?;
             let (publication, update) = if let Some(pods) = &self.pods {
                 let timeline = TimeTrie::open(Arc::new(time.clone()))?;

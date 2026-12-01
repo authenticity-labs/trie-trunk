@@ -14,7 +14,7 @@ pub(super) struct Binding {
 impl FileVersion {
     pub(super) fn read(path: &Path) -> Result<Option<Self>> {
         match fs::metadata(path) {
-            Ok(m) => Ok(Some(Self::of(&m))),
+            Ok(m) => Ok(Some(Self::at(path, &m)?)),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.into()),
         }

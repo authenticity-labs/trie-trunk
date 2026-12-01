@@ -1,0 +1,58 @@
+name: Native builds
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, build/native-platforms]
+    paths: ['rust/**', '.github/workflows/native.yml', '.github/tests/native.py']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
+          - { runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
+          - { runner: macos-15-intel, target: x86_64-apple-darwin }
+          - { runner: macos-15, target: aarch64-apple-darwin }
+          - { runner: windows-2022, target: x86_64-pc-windows-msvc }
+          - { runner: windows-11-arm, target: aarch64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: trie-trunk
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: authenticity-labs/pill-packer
+          ref: 9c9a2735e08d427fb636dd415fc17af9cdd5cc46
+          path: pill-packer
+          persist-credentials: false
+      - name: Select native toolchain
+        run: |
+          rustup toolchain install "stable-$TARGET" --profile minimal
+          rustup override set "stable-$TARGET"
+          rustc -vV | grep -Fx "host: $TARGET"
+      - name: Build RX and DOC
+        run: cargo build --locked --release --target "$TARGET" --manifest-path pill-packer/rust/Cargo.toml --features doc --bin rx --bin doc
+      - name: Build Trunk
+        run: cargo build --locked --release --target "$TARGET" --manifest-path trie-trunk/rust/node/Cargo.toml --bin trunk
+      - name: Exercise binaries and package
+        run: python3 trie-trunk/.github/tests/native.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trunk-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

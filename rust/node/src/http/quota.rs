@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    os::unix::fs::MetadataExt,
     path::Path,
 };
 const SAFE: u64 = (1 << 53) - 1;
@@ -271,7 +270,7 @@ pub(super) fn recover(root: &Path) -> Result<()> {
         policy::save(&policy::path(root, &scope)?, raw.as_bytes())?;
     }
     fs::remove_file(journal)?;
-    fs::File::open(root)?.sync_all()?;
+    crate::sync_directory(root)?;
     Ok(())
 }
 fn save(root: &Path, scopes: &BTreeSet<Scope>, next: Quotas) -> Result<()> {
@@ -307,13 +306,13 @@ fn save(root: &Path, scopes: &BTreeSet<Scope>, next: Quotas) -> Result<()> {
 }
 fn capacity(root: &Path) -> Result<(Value, u64)> {
     let stat = fs4::statvfs(root)?;
-    let dev = root.metadata()?.dev();
+    let dev = crate::platform::identity_at(root, &root.metadata()?)?.0;
     let mut owned = 0;
-    storage::files(root, &mut |_, meta| {
-        if meta.dev() != dev {
+    storage::files(root, &mut |path, meta| {
+        if crate::platform::identity_at(path, meta)?.0 != dev {
             return Err("Quota root spans multiple filesystems".into());
         }
-        owned += meta.blocks() * 512;
+        owned += crate::platform::allocated(path, meta)?;
         Ok(())
     })?;
     let total = stat.total_space();

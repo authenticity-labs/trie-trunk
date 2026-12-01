@@ -22,6 +22,7 @@ bytes = "1"
 subtle = "2"
 form_urlencoded = "1"
 fs4 = "0.13"
+getrandom = { version = "0.3", features = ["std"] }
 pil-codec = { package = "pill-packer", path = "../../../pill-packer/rust" }
 clap = { version = "4", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse","serde","std","display"] }
@@ -56,3 +57,11 @@ rustix = { version = "1", features = ["event", "fs", "time"] }
 [dev-dependencies]
 data-seeds = { path = "../seeds", features = ["roots-client"] }
 tokio-tungstenite = "0.29"
+
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2"
+uds-compat = "0.1"
+winapi-util = "0.1"
+ctrlc = "3"
+async-io = "1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Storage_FileSystem"] }

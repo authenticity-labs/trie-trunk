@@ -3,10 +3,7 @@
 use crate::{Node, Result};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::os::unix::{
-    fs::PermissionsExt,
-    net::{UnixListener, UnixStream},
-};
+use crate::platform::{UnixListener, UnixStream};
 use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
@@ -481,7 +478,7 @@ impl Service {
         if interval.is_zero(){return Err("Commit interval must be positive".into())}
         // Bind exclusively; never unlink a socket belonging to another owner.
         let listener = UnixListener::bind(path)?;
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        crate::platform::protect_socket(path)?;
         let stopped = Arc::new(AtomicBool::new(false));
         let shutdown = stopped.clone();
         let (stop, wait) = std::sync::mpsc::channel();

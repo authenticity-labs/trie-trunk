@@ -7,7 +7,8 @@ use crate::{
 use data_seeds::summaries::{SUMMARY_DAY_MS, SummaryBoxReader, SummaryReader, SummaryReport};
 use data_seeds::{Predicate, TIME_HOUR_MS};
 use serde_json::{Value, json};
-use std::{fs::File, os::unix::fs::FileExt};
+use std::fs::File;
+use trunk_uuid_index::positional::FileExt;
 
 impl Node {
     pub(crate) fn sources(&self, branches: &[u16]) -> Result<Vec<(u16, String)>> {
@@ -205,7 +206,7 @@ impl Node {
             return Ok(missing);
         }
         let file = File::open(within(&self.root, &summary_path)?)?;
-        let version = crate::publication::FileVersion::of(&file.metadata()?);
+        let version = crate::publication::FileVersion::opened(&file)?;
         let registry = self.trie();
         let mut directory = None;
         let mut at = begin;

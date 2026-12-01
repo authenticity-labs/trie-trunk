@@ -208,11 +208,11 @@ impl Node {
         if dir.try_exists()? {
             // Renames must stay on the same volume. Check before recording an
             // intent that every subsequent restart would otherwise fail to install.
-            use std::os::unix::fs::MetadataExt;
+            let volume = crate::platform::identity_at(&dir, &dir.metadata()?)?.0;
             let destination = self.root.join(&storage.directory);
             for ancestor in destination.ancestors() {
                 if ancestor.try_exists()? {
-                    if dir.metadata()?.dev() != ancestor.metadata()?.dev() {
+                    if volume != crate::platform::identity_at(ancestor, &ancestor.metadata()?)?.0 {
                         return Err(
                             "Import staging and the destination must share a filesystem".into()
                         );

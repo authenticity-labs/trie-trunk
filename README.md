@@ -16,6 +16,23 @@ make build
 
 The build produces the native `trunk` executable and its WebAssembly counterpart. The codec revision verified for this initial release is `9c9a2735e08d427fb636dd415fc17af9cdd5cc46`.
 
+### Native tools
+
+The [Native builds workflow](https://github.com/authenticity-labs/trie-trunk/actions/workflows/native.yml) produces one archive per operating system and CPU, with a SHA-256 checksum alongside it. Each archive contains `trunk`, the `rx` codec CLI, and the `doc` Definition editor. On Windows the executables have the `.exe` extension.
+
+| Platform | x86-64 | ARM64 |
+| --- | --- | --- |
+| Linux (glibc) | `x86_64-unknown-linux-gnu` | `aarch64-unknown-linux-gnu` |
+| macOS | `x86_64-apple-darwin` | `aarch64-apple-darwin` |
+| Windows (MSVC) | `x86_64-pc-windows-msvc` | `aarch64-pc-windows-msvc` |
+
+To build just the native tools from the sibling checkouts above, run these commands from the Trie Trunk directory with the native Rust toolchain and C compiler installed. On Windows use Visual Studio C++ Build Tools for your target architecture.
+
+```sh
+cargo build --locked --release --manifest-path rust/node/Cargo.toml --bin trunk
+cargo build --locked --release --manifest-path ../pill-packer/rust/Cargo.toml --features doc --bin rx --bin doc
+```
+
 ## Run
 
 ```sh

@@ -246,7 +246,7 @@ impl ObjectOptions {
         let binding = scope.definition(branch)?;
         let object_field = binding.prescription().field_ordinal("object").ok_or("Missing bound object field")?;
         let mut ids = HashSet::new();
-        let mut random = BufReader::new(File::open("/dev/urandom")?);
+        let mut random = BufReader::new(crate::platform::Entropy);
         file.rewind()?;
         for row in serde_json::Deserializer::from_reader(BufReader::new(file)).into_iter::<Value>()
         {

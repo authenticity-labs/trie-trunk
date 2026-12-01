@@ -12,7 +12,28 @@ pub(crate) struct FileVersion {
     changed: (i64, i64),
 }
 impl FileVersion {
-    pub(crate) fn of(m: &std::fs::Metadata) -> Self {
+    pub(crate) fn at(path: &Path, metadata: &std::fs::Metadata) -> std::io::Result<Self> {
+        #[cfg(unix)]
+        { let _ = path; Ok(Self::of(metadata)) }
+        #[cfg(windows)]
+        { let _ = metadata; Self::opened(&File::open(path)?) }
+    }
+
+    pub(crate) fn opened(file: &File) -> std::io::Result<Self> {
+        let meta = file.metadata()?;
+        #[cfg(unix)]
+        { Ok(Self::of(&meta)) }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            let (device, inode) = crate::platform::identity(file)?;
+            Ok(Self { device, inode, length: meta.len(),
+                changed: (meta.last_write_time() as i64, meta.creation_time() as i64) })
+        }
+    }
+
+    #[cfg(unix)]
+    fn of(m: &std::fs::Metadata) -> Self {
         use std::os::unix::fs::MetadataExt;
         Self {
             device: m.dev(),
@@ -60,7 +81,7 @@ pub(crate) fn footer(
     file: &File,
     memory: &data_seeds::MemoryBudget,
 ) -> Result<(Vec<u8>, u64, data_seeds::MemoryLease)> {
-    use std::os::unix::fs::FileExt;
+    use trunk_uuid_index::positional::FileExt;
     let length = file.metadata()?.len();
     let n = length.min(64) as usize;
     let mut tail = [0; 64];
@@ -75,7 +96,7 @@ pub(crate) fn footer(
 impl Node {
     /// Physical bytes attributable to each hour of a registered storage generation.
     pub fn storage_usage(&self, branch: u16) -> Result<Vec<(u64, u64, u64)>> {
-        use std::os::unix::fs::FileExt;
+        use trunk_uuid_index::positional::FileExt;
         let storage = self.configuration.storage;
         let (time, file, mut hours) = {
             let runtime = self.runtime.lock().map_err(|_| "Trunk writer poisoned")?;

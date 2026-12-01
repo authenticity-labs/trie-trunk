@@ -76,11 +76,11 @@ impl Node {
             };
             // Key the bytes to the descriptor we actually read. A publisher can
             // replace the path between the initial metadata check and open.
-            let opened = FileVersion::of(&file.metadata()?);
+            let opened = FileVersion::opened(&file)?;
             if opened.length > 16 << 20 { return Err("Metadata exceeds node limit".into()); }
             let mut bytes = vec![0; opened.length as usize];
             let read = file.read_exact(&mut bytes);
-            if FileVersion::of(&file.metadata()?) != opened { continue; }
+            if FileVersion::opened(&file)? != opened { continue; }
             read?;
             let time = Arc::new(TimeTrie::open(Arc::new(bytes))?);
             self.read_cache.lock().map_err(|_| "Read cache poisoned")?
