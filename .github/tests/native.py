@@ -29,8 +29,14 @@ with tempfile.TemporaryDirectory() as directory:
             output.write(json.dumps(row) + "\n")
     mapping = root.parent / "mapping.json"
     mapping.write_text(json.dumps({"time_field": "timestamp", "time_format": "unix_ms"}))
-    subprocess.run([trunk, "ports", "import", source, "--scope", scope, "--mapping",
-                    mapping, "--dir", root], check=True, stdout=subprocess.DEVNULL)
+    try:
+        subprocess.run([trunk, "ports", "import", source, "--scope", scope, "--mapping",
+                        mapping, "--dir", root], check=True)
+    except subprocess.CalledProcessError:
+        # Preserve the stage reached in CI logs before the temporary database is removed.
+        for path in sorted(root.rglob("*")):
+            print(path.relative_to(root), flush=True)
+        raise
     definition = root / "definitions" / "event.rx"
     subprocess.run([binaries["doc"], "--rx", definition, "--check"], check=True)
     subprocess.run([binaries["rx"], definition], check=True, stdout=subprocess.DEVNULL)

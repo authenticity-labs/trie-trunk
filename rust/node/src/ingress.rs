@@ -374,7 +374,9 @@ pub(crate) fn file(path: &Path) -> Result<File> {
         .open(path)?)
 }
 pub(crate) fn suffix(prefix: &Path, extension: &str) -> PathBuf {
-    PathBuf::from(format!("{}{extension}", prefix.display()))
+    let mut path = prefix.as_os_str().to_owned();
+    path.push(extension);
+    path.into()
 }
 pub(crate) fn atomic(path: &Path, bytes: &[u8]) -> Result<()> {
     let temporary = suffix(path, ".pending");

@@ -30,8 +30,9 @@ struct Coverage {
 fn path(prefix: &Path, generation: &[u8; 16], hour: u64) -> PathBuf {
     suffix(
         prefix,
-        &format!(".postings.{}/{hour}", crate::presentation::hex(generation)),
+        &format!(".postings.{}", crate::presentation::hex(generation)),
     )
+    .join(hour.to_string())
 }
 
 pub(crate) fn seal(
