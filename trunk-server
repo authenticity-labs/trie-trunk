@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+exec ./trunk serve --env "${TRUNK_ENV_FILE:-.env.sand}" --storage pack \
+    --roots-port 5410 --serve-port 8443 --http-address 127.0.0.1:3020

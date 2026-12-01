@@ -1,0 +1,27 @@
+[package]
+name = "trie-trunk-search"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "AGPL-3.0-only"
+publish = false
+
+[dependencies]
+trunk-uuid-index = { path = "uuid-index" }
+data-seeds = { path = "seeds" }
+trunk-node = { path = "node" }
+pil-codec = { package = "pill-packer", path = "../../pill-packer/rust", features = ["gzip"] }
+sha2 = "0.10"
+base64 = "0.22.1"
+chrono = { version = "0.4.45", default-features = false, features = ["std"] }
+ciborium = "0.2.2"
+ciborium-ll = "0.2.2"
+crc32c = "0.6.8"
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = "1.0.150"
+tantivy = "=0.25.0"
+trunk-search-core = { path = "search" }
+trie-trunk-taxonomy = { path = "trunk", features = ["registration"] }
+
+[lib]
+crate-type = ["rlib", "staticlib"]

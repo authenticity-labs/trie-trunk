@@ -1,0 +1,9 @@
+{
+  "name": "@trie-trunk/data-seeds",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": { "types": "./seeds.d.ts", "import": "./seeds.mjs" }, "./wasm": "./trunk.wasm" },
+  "files": ["seeds.mjs", "seeds.d.ts", "trunk.wasm"],
+  "scripts": { "build": "node build.mjs" }
+}
