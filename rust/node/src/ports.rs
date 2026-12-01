@@ -162,7 +162,7 @@ impl Node {
             return Err("Finish or cancel the active imports first".into());
         }
         let mut random = [0u8; 16];
-        File::open("/dev/urandom")?.read_exact(&mut random)?;
+        getrandom::fill(&mut random)?;
         let token = crate::presentation::hex(&random);
         let root = self.root.join(".trunk").join(format!("import-{token}"));
         fs::create_dir(&root)?;

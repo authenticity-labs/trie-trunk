@@ -22,6 +22,7 @@ bytes = "1"
 subtle = "2"
 form_urlencoded = "1"
 fs4 = "0.13"
+getrandom = { version = "0.3", features = ["std"] }
 pil-codec = { package = "pill-packer", path = "../../../pill-packer/rust" }
 clap = { version = "4", features = ["derive"] }
 toml = { version = "0.9", default-features = false, features = ["parse","serde","std","display"] }

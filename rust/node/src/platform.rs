@@ -164,3 +164,12 @@ pub(crate) fn lock_leaf_directory(path: &Path) -> io::Result<File> {
     file.lock()?;
     Ok(file)
 }
+
+/// OS randomness as a byte stream so importers can buffer ID suffixes across rows.
+pub(crate) struct Entropy;
+impl io::Read for Entropy {
+    fn read(&mut self, bytes: &mut [u8]) -> io::Result<usize> {
+        getrandom::fill(bytes).map_err(io::Error::other)?;
+        Ok(bytes.len())
+    }
+}

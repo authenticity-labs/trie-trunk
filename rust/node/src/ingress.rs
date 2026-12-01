@@ -749,7 +749,7 @@ impl Lane {
             let first = now.saturating_sub(IngressLimits::default().straggler_ms) / TIME_HOUR_MS
                 * TIME_HOUR_MS;
             let mut generation = [0; 16];
-            File::open("/dev/urandom")?.read_exact(&mut generation)?;
+            getrandom::fill(&mut generation)?;
             let mut writer = data_seeds::packs::Writer::new(&[])?;
             atomic(
                 &suffix(&prefix, extension),

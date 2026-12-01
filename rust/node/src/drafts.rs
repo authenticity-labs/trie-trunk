@@ -8,7 +8,6 @@ use crate::{
 use data_seeds::{Document, doc, registration::Request};
 use std::{
     fs,
-    io::Read,
     path::{Path, PathBuf},
 };
 use trie_trunk_taxonomy::registration::{Draft, Selection};
@@ -78,7 +77,7 @@ fn source(target: &Target) -> Result<String> {
 }
 fn token() -> Result<String> {
     let mut bytes = [0; 16];
-    fs::File::open("/dev/urandom")?.read_exact(&mut bytes)?;
+    getrandom::fill(&mut bytes)?;
     Ok(crate::presentation::hex(&bytes))
 }
 impl Node {

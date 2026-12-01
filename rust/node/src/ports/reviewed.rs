@@ -103,7 +103,7 @@ impl ReviewedSchema {
         let mut stats = Statistics::default();
         let rx = definition.prescription();
         let mut decoder = rx.decoder();
-        let mut entropy = BufReader::new(File::open("/dev/urandom")?);
+        let mut entropy = BufReader::new(crate::platform::Entropy);
         for raw in serde_json::Deserializer::from_reader(BufReader::new(file)).into_iter::<Value>()
         {
             let row = self.row(raw?).map_err(|e| format!("Record {}: {e}", history.count + 1))?;
