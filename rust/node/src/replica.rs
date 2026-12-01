@@ -92,7 +92,15 @@ impl ReplicaFiles {
         if crate::platform::identity(&writable)? != crate::platform::identity(pinned)? {
             return Err("Replica Beds changed during query".into());
         }
+        #[cfg(unix)]
         writable.lock()?;
+        // A Windows byte-range lock on Beds would also block the pinned reader.
+        #[cfg(windows)]
+        let _fill_lock = {
+            let lock = crate::ingress::file(&crate::ingress::suffix(&self.path, ".fill.lock"))?;
+            lock.lock()?;
+            lock
+        };
         if self.resident(id,address,hour)? {
             return Ok(());
         }

@@ -20,14 +20,43 @@ with tempfile.TemporaryDirectory() as directory:
     trunk = binaries["trunk"]
     subprocess.run([trunk, "install", root, "Example"], check=True)
     subprocess.run([trunk, "inspect", root], check=True)
-    # stdio offers lifecycle commands. EOF shuts down the node.
-    reply = subprocess.run(
-        [trunk, "serve", "--dir", root, "--control-socket", root / "node.sock", "--stdio"],
-        input="status\n", capture_output=True, text=True, check=True, timeout=30,
-    )
-    print(reply.stdout)
-    response = json.loads(reply.stdout)
-    assert response["ok"] and response["configuration"]["name"] == "Example", response
+    first = 1_700_000_000_000
+    scope = "local/lab/readings/event"
+    source = root.parent / "events.jsonl"
+    with source.open("w", encoding="utf-8") as output:
+        for ordinal in range(256):
+            row = {"timestamp": first + ordinal, "status": ("open", "closed")[ordinal % 2]}
+            output.write(json.dumps(row) + "\n")
+    mapping = root.parent / "mapping.json"
+    mapping.write_text(json.dumps({"time_field": "timestamp", "time_format": "unix_ms"}))
+    subprocess.run([trunk, "ports", "import", source, "--scope", scope, "--mapping",
+                    mapping, "--dir", root], check=True, stdout=subprocess.DEVNULL)
+    definition = root / "definitions" / "event.rx"
+    subprocess.run([binaries["doc"], "--rx", definition, "--check"], check=True)
+    subprocess.run([binaries["rx"], definition], check=True, stdout=subprocess.DEVNULL)
+    # Reopen the database in a different process and query its indexed records.
+    # The status reply means both the ownership lock and local listener are ready.
+    socket = root / "node.sock"
+    with subprocess.Popen(
+        [trunk, "serve", "--dir", root, "--control-socket", socket, "--stdio"],
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    ) as server:
+        try:
+            server.stdin.write("status\n")
+            server.stdin.flush()
+            response = json.loads(server.stdout.readline())
+            assert response["ok"] and response["configuration"]["name"] == "Example", response
+            rows = subprocess.check_output([
+                trunk, "beds", "query", "--socket", socket, "--scope", scope,
+                "--from", str(first), "--to", str(first + 256), "--where", "status", "=",
+                '"open"', "--select", "status", "--all", "--json",
+            ], text=True, timeout=30)
+            assert [json.loads(line) for line in rows.splitlines()] == [{"status": "open"}] * 128
+            server.stdin.close()
+            assert server.wait(timeout=15) == 0
+        finally:
+            if server.poll() is None:
+                server.kill()
 
 members = {path.name: path for path in binaries.values()}
 members["LICENSE-trunk"] = Path("trie-trunk/LICENSE")

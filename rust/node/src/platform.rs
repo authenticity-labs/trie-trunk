@@ -25,8 +25,8 @@ pub(crate) fn identity_at(_path: &Path, meta: &Metadata) -> io::Result<(u64, u64
 }
 #[cfg(windows)]
 pub(crate) fn identity_at(path: &Path, _meta: &Metadata) -> io::Result<(u64, u64)> {
-    let handle = winapi_util::Handle::from_path_any(path)?;
-    identity(handle.as_file())
+    use windows_sys::Win32::Storage::FileSystem::FILE_READ_ATTRIBUTES;
+    identity(&open_entry(path, FILE_READ_ATTRIBUTES)?)
 }
 
 pub(crate) fn identity(file: &File) -> io::Result<(u64, u64)> {
@@ -62,20 +62,30 @@ pub(crate) fn protect_socket(path: &Path) -> io::Result<()> {
 }
 #[cfg(windows)]
 pub(crate) fn protect_socket(path: &Path) -> io::Result<()> {
-    use std::os::windows::ffi::OsStrExt;
+    protect_entry(path, "D:P(A;;GA;;;OW)(A;;GA;;;SY)")
+}
+
+#[cfg(windows)]
+pub(crate) fn protect_directory(path: &Path) -> io::Result<()> {
+    // Object and container inheritance makes the database private to its owner.
+    protect_entry(path, "D:P(A;OICI;GA;;;OW)(A;OICI;GA;;;SY)")
+}
+
+#[cfg(windows)]
+fn protect_entry(path: &Path, descriptor_text: &str) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::WRITE_DAC;
     use windows_sys::Win32::{
         Foundation::LocalFree,
         Security::{
             Authorization::ConvertStringSecurityDescriptorToSecurityDescriptorW,
-            DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, SetFileSecurityW,
+            DACL_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
+            SetKernelObjectSecurity,
         },
     };
-    let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    let file = open_entry(path, WRITE_DAC)?;
     // A protected DACL grants access to the file owner and SYSTEM only.
-    let sddl: Vec<u16> = "D:P(A;;GA;;;OW)(A;;GA;;;SY)"
-        .encode_utf16()
-        .chain(Some(0))
-        .collect();
+    let sddl: Vec<u16> = descriptor_text.encode_utf16().chain(Some(0)).collect();
     let mut descriptor = std::ptr::null_mut();
     unsafe {
         if ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -87,8 +97,8 @@ pub(crate) fn protect_socket(path: &Path) -> io::Result<()> {
         {
             return Err(io::Error::last_os_error());
         }
-        let ok = SetFileSecurityW(
-            path.as_ptr(),
+        let ok = SetKernelObjectSecurity(
+            file.as_raw_handle(),
             DACL_SECURITY_INFORMATION | PROTECTED_DACL_SECURITY_INFORMATION,
             descriptor,
         );
@@ -100,6 +110,18 @@ pub(crate) fn protect_socket(path: &Path) -> io::Result<()> {
         LocalFree(descriptor);
         result
     }
+}
+
+#[cfg(windows)]
+fn open_entry(path: &Path, access: u32) -> io::Result<File> {
+    use std::os::windows::fs::OpenOptionsExt;
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+    OpenOptions::new()
+        .access_mode(access)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)
 }
 
 #[cfg(windows)]
@@ -125,4 +147,20 @@ impl axum::serve::Listener for HttpSocket {
     fn local_addr(&self) -> io::Result<Self::Addr> {
         self.0.local_addr()
     }
+}
+
+/// Serialize leaf publication and label edits. Windows locks byte ranges in
+/// regular files, so writers there share a lock file beside the leaf table.
+pub(crate) fn lock_leaf_directory(path: &Path) -> io::Result<File> {
+    #[cfg(unix)]
+    let file = File::open(path)?;
+    #[cfg(windows)]
+    let file = private_options()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path.join(".leaf.lock"))?;
+    file.lock()?;
+    Ok(file)
 }

@@ -63,4 +63,4 @@ uds-compat = "0.1"
 winapi-util = "0.1"
 ctrlc = "3"
 async-io = "1"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization", "Win32_Storage_FileSystem"] }

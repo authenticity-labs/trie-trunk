@@ -102,6 +102,8 @@ impl Node {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(root, fs::Permissions::from_mode(0o700))?;
         }
+        #[cfg(windows)]
+        crate::platform::protect_directory(root)?;
         let mut lease = None;
         let result = (|| -> Result<Self> {
             metadata_directory(root)?;

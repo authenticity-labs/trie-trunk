@@ -935,8 +935,7 @@ impl Lane {
             let leaves = trie.branches().select([self.branch]).leaves()?;
             let path = node.root.join(trie.route(self.branch)?.leaf_path()?);
             // Metadata writers share this directory lock. Readers retain immutable snapshots.
-            let directory = File::open(path.parent().ok_or("Missing leaf directory")?)?;
-            directory.lock()?;
+            let _directory = crate::platform::lock_leaf_directory(path.parent().ok_or("Missing leaf directory")?)?;
             let bytes = bounded(&path, 16 << 20)?;
             let (publication, update) = if let Some(pods) = &self.pods {
                 let timeline = TimeTrie::open(Arc::new(time.clone()))?;

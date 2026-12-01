@@ -256,11 +256,10 @@ pub(super) async fn leaves(
         };
         return tokio::task::spawn_blocking(move || {
             let path = within(api.node.root(), &path).map_err(|_| hidden())?;
-            let directory =
-                std::fs::File::open(path.parent().ok_or_else(hidden)?).map_err(unavailable)?;
-            if edit {
-                directory.lock().map_err(unavailable)?;
-            }
+            let _directory = if edit {
+                Some(crate::platform::lock_leaf_directory(path.parent().ok_or_else(hidden)?)
+                    .map_err(unavailable)?)
+            } else { None };
             let raw = bounded(&path, 16 << 20).map_err(unavailable)?;
             let tag = |bytes: &[u8]| format!("\"{:x}-{id}\"", Sha256::digest(bytes));
             let mut rev = tag(&raw);
