@@ -1,4 +1,5 @@
 //! Process lifetime for the registered node's local control socket.
+#[cfg(unix)]
 use signal_hook::{
     consts::{SIGINT, SIGTERM},
     iterator::Signals,
@@ -203,10 +204,17 @@ pub fn run(args: &[String]) -> Result<()> {
     let node = Arc::new(node);
     // Install signal handlers before exposing the socket so an immediate stop
     // takes the same cleanup path as a normal shutdown.
+    #[cfg(unix)]
     let signals = if options.stdio {
         None
     } else {
         Some(Signals::new([SIGINT, SIGTERM])?)
+    };
+    #[cfg(windows)]
+    let stop = if options.stdio { None } else {
+        let (signal, stop) = std::sync::mpsc::channel();
+        ctrlc::set_handler(move || { let _ = signal.send(()); })?;
+        Some(stop)
     };
     let _postgres = if let Some(address) = options.postgres.or(settings.get("TRUNK_POSTGRES")?) {
         let service = trunk_node::postgres::Service::start(
@@ -275,6 +283,9 @@ pub fn run(args: &[String]) -> Result<()> {
     } else {
         None
     };
+    #[cfg(windows)]
+    if let Some(stop) = stop { stop.recv()?; return Ok(()); }
+    #[cfg(unix)]
     if let Some(mut signals) = signals {
         signals.forever().next();
         return Ok(());

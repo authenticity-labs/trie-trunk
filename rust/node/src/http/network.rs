@@ -11,7 +11,6 @@ use hyper_util::{
 };
 use std::{
     net::SocketAddr,
-    os::unix::fs::{MetadataExt, PermissionsExt},
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -37,14 +36,15 @@ pub struct Listeners<'a> {
 
 pub(super) struct SocketFile {
     path: PathBuf,
-    inode: u64,
+    identity: (u64, u64),
 }
 impl Drop for SocketFile {
     fn drop(&mut self) {
         if self
             .path
             .symlink_metadata()
-            .is_ok_and(|m| m.ino() == self.inode)
+            .and_then(|m| crate::platform::identity_at(&self.path, &m))
+            .is_ok_and(|id| id == self.identity)
         {
             let _ = std::fs::remove_file(&self.path);
         }
@@ -117,12 +117,15 @@ impl Origin {
                 });
             }
             if let Some(path) = cfg.unix {
+                #[cfg(unix)]
                 let listener = tokio::net::UnixListener::bind(path)?;
+                #[cfg(windows)]
+                let listener = crate::platform::HttpSocket(uds_compat::UnixListener::bind(path)?);
                 socket_file = Some(SocketFile {
                     path: path.into(),
-                    inode: path.symlink_metadata()?.ino(),
+                    identity: crate::platform::identity_at(path, &path.symlink_metadata()?)?,
                 });
-                std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+                crate::platform::protect_socket(path)?;
                 let service = router.clone();
                 tokio::spawn(async move {
                     if let Err(e) = axum::serve(listener, service).await {

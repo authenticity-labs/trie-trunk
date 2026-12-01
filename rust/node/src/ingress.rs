@@ -1,6 +1,7 @@
 //! Local I/O ownership around the existing Seed ingress and commit protocols.
 //! PILs are acknowledged after the recovery spool is durable. Open Packs stay
 //! resident; only sealed Packs enter the configured Packs or Beds datastore.
+use trunk_uuid_index::positional::FileExt;
 use crate::{
     Node, Result,
     read::{bounded, within},
@@ -15,9 +16,8 @@ use data_seeds::writer::{CommitScheduler, QueueLimits};
 use data_seeds::{MemoryBudget, MemoryLease, TIME_HOUR_MS, TimeTrie};
 use std::{
     collections::{BTreeMap, HashMap},
-    fs::{self, File, OpenOptions},
+    fs::{self, File},
     io::{Read, Seek, SeekFrom, Write},
-    os::unix::fs::{FileExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::Arc,
 };
@@ -115,11 +115,10 @@ impl Runtime {
                     &node.memory,
                 )?;
                 let staged = suffix(&lane.prefix, &format!(".{hour}.pack"));
-                let mut output = OpenOptions::new()
+                let mut output = crate::platform::private_options()
                     .read(true)
                     .write(true)
                     .create_new(true)
-                    .mode(0o600)
                     .open(&staged)?;
                 records(&path, |_, pill, _| {
                     output.write_all(&recovery::prefix(branch, pill)?)?;
@@ -367,12 +366,11 @@ impl data_seeds::PackSource for LiveSource {
     }
 }
 pub(crate) fn file(path: &Path) -> Result<File> {
-    Ok(OpenOptions::new()
+    Ok(crate::platform::private_options()
         .read(true)
         .write(true)
         .create(true)
         .truncate(false)
-        .mode(0o600)
         .open(path)?)
 }
 pub(crate) fn suffix(prefix: &Path, extension: &str) -> PathBuf {
@@ -902,11 +900,10 @@ impl Lane {
             } else {
                 suffix(&self.prefix, &format!(".{hour}.pack"))
             };
-            let mut output = OpenOptions::new()
+            let mut output = crate::platform::private_options()
                 .read(true)
                 .write(true)
                 .create_new(true)
-                .mode(0o600)
                 .open(path)?;
             output.seek(SeekFrom::End(0))?;
             sync_directory(self.prefix.parent().unwrap())?;

@@ -14,6 +14,7 @@ pub mod logs;
 pub mod roots;
 mod ports;
 mod presentation;
+mod platform;
 pub mod publication;
 mod read;
 mod replica;

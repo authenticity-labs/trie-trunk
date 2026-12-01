@@ -103,9 +103,10 @@ fn versions(root: &Path, scope: &[String]) -> Result<Vec<Option<FileVersion>>> {
             directory.push(name);
             reject_symlink(&directory)?;
         }
-        match directory.join(format!("{name}.conf")).symlink_metadata() {
+        let path = directory.join(format!("{name}.conf"));
+        match path.symlink_metadata() {
             Ok(m) if m.is_symlink() => return Err("Configuration path contains a symbolic link".into()),
-            Ok(m) => result.push(Some(FileVersion::of(&m))),
+            Ok(m) => result.push(Some(FileVersion::at(&path, &m)?)),
             Err(e) if e.kind() == ErrorKind::NotFound => result.push(None),
             Err(e) => return Err(e.into()),
         }

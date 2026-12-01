@@ -1,5 +1,6 @@
 //! Stream registered publication extents from pinned file descriptors. The
 //! node owns live bytes and the codec owns Pack, index, and timeline layouts.
+use trunk_uuid_index::positional::FileExt;
 use super::{
     Api, Failure, bad, hidden,
     streams::{Selector, selected},
@@ -20,7 +21,6 @@ use std::{
     fs::File,
     io,
     ops::Range,
-    os::unix::fs::FileExt,
     sync::Arc,
 };
 use trie_trunk_taxonomy::registration::Route;

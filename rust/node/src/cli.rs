@@ -1,5 +1,6 @@
 //! One-shot native queries. Shell adapters move bytes; the shared node executes.
 mod table;
+use crate::platform::UnixStream;
 use crate::{
     Node, Result,
     service::{REQUEST_BYTES, RESPONSE_BYTES, Session},
@@ -7,7 +8,7 @@ use crate::{
 use serde_json::{Value, json};
 use std::{
     io::{Read, Write},
-    os::unix::net::UnixStream,
+
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},

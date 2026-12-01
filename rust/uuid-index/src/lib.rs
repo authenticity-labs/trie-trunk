@@ -8,7 +8,8 @@
 use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io;
-use std::os::unix::fs::FileExt;
+pub mod positional;
+use positional::FileExt;
 use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
@@ -139,6 +140,7 @@ impl UuidIndex {
         file.write_all_at(&header, 0)?;
         file.sync_all()?;
         journal.sync_all()?;
+        #[cfg(unix)]
         File::open(
             path.parent()
                 .filter(|p| !p.as_os_str().is_empty())

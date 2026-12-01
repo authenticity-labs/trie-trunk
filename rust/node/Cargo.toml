@@ -56,3 +56,11 @@ rustix = { version = "1", features = ["event", "fs", "time"] }
 [dev-dependencies]
 data-seeds = { path = "../seeds", features = ["roots-client"] }
 tokio-tungstenite = "0.29"
+
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2"
+uds-compat = "0.1"
+winapi-util = "0.1"
+ctrlc = "3"
+async-io = "1"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Authorization"] }

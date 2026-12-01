@@ -1,10 +1,11 @@
 //! Ordered, live-only delivery from the node's serialized durable write path.
+use crate::platform::UnixStream;
 use crate::{Node, Result};
 use data_seeds::{MemoryBudget, MemoryLease};
 use std::{
     collections::VecDeque,
     io::Write,
-    os::unix::net::UnixStream,
+
     sync::{
         Arc, Mutex, Weak,
         atomic::{AtomicBool, Ordering},

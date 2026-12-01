@@ -10,7 +10,10 @@ use axum::{
 };
 use serde::Deserialize;
 use std::{sync::Arc, time::Duration};
+#[cfg(unix)]
 use tokio::io::AsyncReadExt;
+#[cfg(windows)]
+use futures::AsyncReadExt;
 use trie_trunk_taxonomy::registration::Route;
 
 use data_seeds::roots::{DURABLE_ACK, MAX_BATCH_BYTES, MAX_PIL_BYTES, SEEDS_PROTOCOL};
@@ -256,6 +259,9 @@ pub(super) async fn subscriber(
         .map_err(unavailable)?;
     let fd = sub.readiness().map_err(unavailable)?;
     fd.set_nonblocking(true).map_err(unavailable)?;
+    #[cfg(windows)]
+    let mut ready = async_io::Async::new(fd).map_err(unavailable)?;
+    #[cfg(unix)]
     let mut ready = tokio::net::UnixStream::from_std(fd).map_err(unavailable)?;
     let response=ws.on_upgrade(move|mut ws|async move{
         let _permit=permit;

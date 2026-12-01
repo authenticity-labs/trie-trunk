@@ -1,5 +1,6 @@
 //! Rehydrate compact rows using the same UUID posting, time row and typed leaf
 //! for both point reads and search index rebuilds.
+use trunk_uuid_index::positional::FileExt;
 use super::{Collection, Hours, writer::Pods};
 use crate::{
     Node, Result,
@@ -14,7 +15,6 @@ use std::{
     collections::{BTreeMap, HashMap},
     fs::File,
     ops::Range,
-    os::unix::fs::FileExt,
     sync::Arc,
 };
 
